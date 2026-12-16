@@ -180,12 +180,17 @@ export const angleBetweenWays = (latLngs1, latLngs2) => {
     return degrees(Math.acos(Math.min(Math.max(cosAngle, -1), 1)))
 }
 
-// [neighbor, how far it is from going straight on, in degrees (0-90)]
+// How far going from one way onto the other is from going straight on, in
+// degrees: 0 straight on, 90 a right-angle turn, 180 straight back the way it
+// came. A sharp turn counts for more than a gentle bend
+// (https://github.com/watmildon/humPTy-osm/issues/55).
+export const turnBetweenWays = (latLngs1, latLngs2) => 180 - angleBetweenWays(latLngs1, latLngs2)
+
+// [neighbor, how far it is from going straight on, in degrees (0-180)]
 const selectNeighbors = (way, neighbors) => {
     if (neighbors.length === 0) return []
     if (neighbors.length === 1) return [[neighbors[0], 0]]
-    // Folding makes a sharp turn score like a gentle bend: https://github.com/watmildon/humPTy-osm/issues/55
-    return neighbors.map((neighbor) => [neighbor, 90 - Math.abs(90 - angleBetweenWays(way.latLngs, neighbor.way.latLngs))])
+    return neighbors.map((neighbor) => [neighbor, turnBetweenWays(way.latLngs, neighbor.way.latLngs)])
 }
 
 // The stops along a way in the direction of travel: [on the kerb side, on the

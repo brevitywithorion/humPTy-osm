@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { createEngine } from "../static/js/engine/engine.js"
 import { onewayOf } from "../static/js/engine/overpass.js"
 import { buildMembers } from "../static/js/engine/relationBuilder.js"
-import { angleBetweenWays, cannotBeat, searchRoute, selectBest } from "../static/js/engine/route.js"
+import { angleBetweenWays, cannotBeat, searchRoute, selectBest, turnBetweenWays } from "../static/js/engine/route.js"
 import { relationTurnNodes, withTurnNodes } from "../static/js/engine/turnPoints.js"
 import { parseXml } from "../static/js/engine/xml.js"
 import { calcInput } from "./parity/scenarios.mjs"
@@ -1973,6 +1973,23 @@ test("the angle between two connected ways", () => {
     close(angleBetweenWays([at(0), at(1)], [at(1), at(1, 1)]), 90) // a turn
     close(angleBetweenWays([at(0), at(1)], [at(2), at(1)]), 180) // straight on, the other way drawn in reverse
     assert.throws(() => angleBetweenWays([at(0), at(1)], [at(5), at(6)]))
+})
+
+test("a sharper turn counts for more than a gentler one", () => {
+    // https://github.com/watmildon/humPTy-osm/issues/55
+    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} != ${expected}`)
+    const from = [at(-1), at(0)] // driving east, to at(0)
+    const toward = (degrees) => {
+        const r = (degrees * Math.PI) / 180
+        // a degree of longitude is shorter than one of latitude here
+        return [at(0), at(Math.cos(r) / Math.cos((LAT * Math.PI) / 180), Math.sin(r))]
+    }
+    close(turnBetweenWays(from, toward(0)), 0) // straight on
+    close(turnBetweenWays(from, toward(30)), 30) // a gentle bend
+    close(turnBetweenWays(from, toward(90)), 90) // a right-angle turn
+    close(turnBetweenWays(from, toward(150)), 150) // sharp, nearly doubling back
+    close(turnBetweenWays(from, toward(180)), 180) // straight back the way it came
+    assert.ok(turnBetweenWays(from, toward(150)) > turnBetweenWays(from, toward(30)))
 })
 
 test("every warning says which one it is, apart from the English text", async () => {
