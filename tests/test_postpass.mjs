@@ -42,7 +42,8 @@ const NODES = {
     100: { lat: 47.6001, lon: -122.3301 },
     101: { lat: 47.6002, lon: -122.3302 },
     102: { lat: 47.6003, lon: -122.3303, tags: { highway: "turning_circle" } },
-    103: { lat: 47.6004, lon: -122.3304 },
+    // a mini-roundabout is a turn-round point too (#69)
+    103: { lat: 47.6004, lon: -122.3304, tags: { highway: "mini_roundabout" } },
     104: { lat: 47.6005, lon: -122.3305 },
     200: { lat: 47.6002, lon: -122.3303, tags: { highway: "bus_stop", public_transport: "platform", name: "First Stop" } },
     201: { lat: 47.6003, lon: -122.3304, tags: { public_transport: "stop_position", name: "Second Stop" } },
@@ -144,6 +145,7 @@ test("a query downloads the current objects", async () => {
     assert.deepEqual(result.ways["10"].latLngs[0], [47.6001, -122.3301])
     assert.deepEqual(result.ways["10"].connectedTo, ["11"])
     assert.equal(result.ways["10"].turn_in_place_end, true)
+    assert.equal(result.ways["11"].turn_in_place_end, true)
 
     // 202 lost its name; 203 gets its name and kind from the stop area; 204's relation is not a stop area now
     const stops = new Map(stopsOf(result).map((stop) => [`${stop.type}/${stop.id}`, stop]))

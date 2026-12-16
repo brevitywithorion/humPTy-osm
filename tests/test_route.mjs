@@ -1707,6 +1707,27 @@ test("a turning circle lets the route turn around", async () => {
     )
 })
 
+// https://github.com/watmildon/humPTy-osm/issues/69
+for (const highway of ["turning_loop", "mini_roundabout"]) {
+    test(`a highway=${highway} node lets the route turn around`, async () => {
+        // the map of the turning circle test above, with this tag on node 3
+        const { engine, query } = await load({
+            nodes: { 1: at(0), 2: at(1), 3: at(2), 101: at(1.5, -0.1), 102: at(0.5, 0.1) },
+            nodeTags: { 3: { highway }, 101: PLATFORM("Out"), 102: PLATFORM("Back") },
+            ways: { 10: { nodes: [1, 2], tags: ROAD }, 11: { nodes: [2, 3], tags: ROAD } },
+            relations: { 1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 10, ""], ["way", 11, ""]] } },
+        })
+        assert.equal(query.ways["11"].turn_in_place_end, true)
+        const route = await engine.call("calc_route", { ...calcInput(1, query), startWay: "10", stopWay: "10" })
+
+        assert.deepEqual(wayIds(route), ["10", "11", "11", "10"])
+        assert.deepEqual(
+            route.busStops.map((c) => c.platform.name),
+            ["Out", "Back"],
+        )
+    })
+}
+
 // https://github.com/watmildon/humPTy-osm/issues/18
 test("a split way out to a turning circle is listed out and back", async () => {
     // 10 along 1-2, then way 20 along 2-3-4 to a turning circle at 4; a side

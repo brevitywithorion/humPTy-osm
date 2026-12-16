@@ -2,7 +2,8 @@
 // along the way it came by, which is then listed twice, out and back
 // (https://github.com/watmildon/humPTy-osm/issues/66).
 //
-// The map gives some of them: a node tagged highway=turning_circle, for which
+// The map gives some of them: a node tagged highway=turning_circle,
+// turning_loop or mini_roundabout (TURN_IN_PLACE_HIGHWAY), for which
 // the download sets turn_in_place_start or turn_in_place_end on the pieces
 // that end there (see overpass.js). But a bus also turns round at a junction,
 // in a yard, or at the end of a road with nothing mapped on it, and only

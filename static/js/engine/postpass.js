@@ -20,7 +20,7 @@ import { ApiError, HttpStatusError } from "./errors.js"
 import { center } from "./geo.js"
 import { batches, gatherLimited } from "./openstreetmap.js"
 import { needsAllMemberWays, relationTags } from "./parentRelations.js"
-import { NON_ROUTABLE_SERVICE, Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, collectParents, isRoutable } from "./overpass.js"
+import { NON_ROUTABLE_SERVICE, Overpass, ROUTABLE_HIGHWAY, ROUTABLE_HIGHWAY_DESIGNATED, TRAM_TRACK, TURN_IN_PLACE_HIGHWAY, collectParents, isRoutable } from "./overpass.js"
 import { TtlCache } from "./ttlCache.js"
 import { parseXml } from "./xml.js"
 
@@ -405,7 +405,7 @@ export class Postpass extends Overpass {
 
         const nodeElements = [...roadNodeIds].map((n) => ({ type: "node", id: n, lat: nodes.get(n).lat, lon: nodes.get(n).lon }))
         const turnInPlaceElements = [...roadNodeIds]
-            .filter((n) => nodes.get(n).tags?.highway === "turning_circle" && contains(cellBbs, nodes.get(n)))
+            .filter((n) => TURN_IN_PLACE_HIGHWAY.includes(nodes.get(n).tags?.highway) && contains(cellBbs, nodes.get(n)))
             .map((n) => ({ ...points.get(`node/${n}`) }))
 
         // Each list gets its own copies: the stop area tags are merged into them later.

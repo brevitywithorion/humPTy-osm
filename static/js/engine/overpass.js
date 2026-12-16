@@ -51,6 +51,10 @@ const RESTRICTIONS_OUT = ".t out body qt;.t out count;"
 // railway=tram_stop.
 export const TRAM_TRACK = ["tram", "light_rail"]
 
+// The highway= values of a node where the map says a vehicle can turn round
+// (https://github.com/watmildon/humPTy-osm/issues/69).
+export const TURN_IN_PLACE_HIGHWAY = ["turning_circle", "turning_loop", "mini_roundabout"]
+
 // Parts, each ended by a count: ways, their nodes, turning circles, stops and
 // platforms, stop areas, stop area platforms, stop area stop positions. For a
 // bus route there is an eighth: the turn restrictions of the ways (see
@@ -96,7 +100,7 @@ export const buildQuery = (cellBbs, cellBbsExpanded, timeout, routeType) => {
         ">;" +
         "out skel qt;" +
         "out count;" +
-        `(${each(cellBbs, (bb) => `node[highway=turning_circle](${bb});`)});` +
+        `(${each(cellBbs, (bb) => `node[highway~"^(${TURN_IN_PLACE_HIGHWAY.join("|")})$"](${bb});`)});` +
         "out tags qt;" +
         "out count;" +
         each(cellBbsExpanded, stopsFilter) +
