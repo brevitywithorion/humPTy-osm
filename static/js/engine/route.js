@@ -164,8 +164,8 @@ export const angleBetweenWays = (latLngs1, latLngs2) => {
     let c
     if (sameLatLng(end1, start2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[1]]
     else if (sameLatLng(end1, end2)) [a, b, c] = [latLngs1[latLngs1.length - 2], end1, latLngs2[latLngs2.length - 2]]
-    else if (sameLatLng(start1, start2)) [a, b, c] = [start1, latLngs1[1], latLngs2[1]]
-    else if (sameLatLng(start1, end2)) [a, b, c] = [start1, latLngs1[1], latLngs2[latLngs2.length - 2]]
+    else if (sameLatLng(start1, start2)) [a, b, c] = [latLngs1[1], start1, latLngs2[1]]
+    else if (sameLatLng(start1, end2)) [a, b, c] = [latLngs1[1], start1, latLngs2[latLngs2.length - 2]]
     else throw new Error("Ways are not connected")
 
     const d12 = haversineDistance(a, b)

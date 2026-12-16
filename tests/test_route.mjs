@@ -1972,6 +1972,12 @@ test("the angle between two connected ways", () => {
     close(angleBetweenWays([at(0), at(1)], [at(1), at(2)]), 180) // straight on
     close(angleBetweenWays([at(0), at(1)], [at(1), at(1, 1)]), 90) // a turn
     close(angleBetweenWays([at(0), at(1)], [at(2), at(1)]), 180) // straight on, the other way drawn in reverse
+    // the first way drawn against the direction of travel: the angle is still at the junction
+    close(angleBetweenWays([at(1), at(0)], [at(1), at(2)]), 180) // start of 1, start of 2, straight on
+    close(angleBetweenWays([at(1), at(0)], [at(1), at(1, 1)]), 90) // start of 1, start of 2, a turn
+    close(angleBetweenWays([at(1), at(0)], [at(2), at(1)]), 180) // start of 1, end of 2, straight on
+    close(angleBetweenWays([at(1), at(0)], [at(1, 1), at(1)]), 90) // start of 1, end of 2, a turn
+    close(angleBetweenWays([at(0), at(1)], [at(1, 1), at(1)]), 90) // end of 1, end of 2, a turn
     assert.throws(() => angleBetweenWays([at(0), at(1)], [at(5), at(6)]))
 })
 
