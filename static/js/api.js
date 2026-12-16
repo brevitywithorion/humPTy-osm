@@ -28,18 +28,26 @@ worker.onmessage = (e) => {
         return
     }
 
-    const { resolve, reject } = pending.get(message.id)
+    // a reply to a call that is no longer waiting, for example after the worker failed
+    const call = pending.get(message.id)
+    if (!call) return
     pending.delete(message.id)
+    const { resolve, reject } = call
 
     const envelope = message.envelope
     if (envelope.ok) resolve(envelope.result)
     else reject(new ApiError(envelope.error.status, envelope.error.detail, envelope.error.code, envelope.error.element))
 }
 
+// When the worker can't start or dies, the calls waiting on it fail, and so
+// does every later call, instead of waiting for a reply that never comes.
 worker.onerror = (e) => {
     console.error(e)
     status = { stage: "failed", detail: e.message || "The background worker could not be started" }
     for (const listener of statusListeners) listener(status)
+    const waiting = [...pending.values()]
+    pending.clear()
+    for (const { reject } of waiting) reject(new Error(status.detail))
 }
 
 // Stages: starting, ready, failed
@@ -52,6 +60,10 @@ export const onEngineStatus = (listener) => {
 // can be stopped; it then fails with ERROR_ROUTE_CANCELLED.
 export const call = (method, model, { signal = null } = {}) =>
     new Promise((resolve, reject) => {
+        if (status.stage === "failed") {
+            reject(new Error(status.detail))
+            return
+        }
         const id = nextId++
         const cancel = () => worker.postMessage({ type: "cancel", id })
         const settled = (settle) => (value) => {
