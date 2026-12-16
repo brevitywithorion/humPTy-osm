@@ -21,5 +21,3 @@ export const showMessage = (color, title, body) => {
     messageModalBody.innerHTML = body
     messageModal.show()
 }
-
-window.showMessage = showMessage
