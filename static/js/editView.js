@@ -13,6 +13,7 @@ import {
     SEVERITY_LOW,
     SEVERITY_UNCHANGED,
     WARNING_DOUBLED_BACK,
+    WARNING_WAYS_DRIVEN_LESS,
     WARNING_MEMBERS_NOT_LOADED,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
@@ -215,7 +216,7 @@ const processRouteWarnings = (data) => {
             }
 
             editWarnings.appendChild(child)
-        } else if (warning.code === WARNING_DOUBLED_BACK && warning.extra.length > 0) {
+        } else if ((warning.code === WARNING_DOUBLED_BACK || warning.code === WARNING_WAYS_DRIVEN_LESS) && warning.extra.length > 0) {
             const child = warningCard(severityText, message, SHOW_ME)
 
             // show me: the first of the ways

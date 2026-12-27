@@ -21,14 +21,17 @@ import {
     WARNING_UNCHANGED,
     WARNING_WAYS_AFTER_END,
     WARNING_WAYS_BEFORE_START,
+    WARNING_WAYS_DRIVEN_LESS,
     WARNING_WAYS_NOT_USED,
 } from "./codes.js"
+import { baseWayId } from "./elementId.js"
 import { latLngKey } from "./geo.js"
 import { relationLabel } from "./parentRelations.js"
 import { endsWhereItStarts, isRoundtrip } from "./relationBuilder.js"
 import { bestOf, typedId } from "./stops.js"
 import { sortStopsOnPath } from "./stopsOnPath.js"
 import { DESCRIPTIVE_KEYS } from "./tags.js"
+import { WAY_ROLES } from "./turnPoints.js"
 
 const FAR_AWAY_THRESHOLD = 120 // meters
 
@@ -219,6 +222,36 @@ const misplacedEnds = (route, ways, unusedWayIds, endWayId) => {
     return [afterEnd, beforeStart].filter(Boolean)
 }
 
+// The ways that the relation lists more times than the route drives them, each
+// as one of its pieces on the route. A way the route does not drive at all is
+// left out: it is warned about as unused, or was taken off the route.
+//
+// Times are passes: pieces of one way driven one after the other are one, and
+// the same piece again directly after itself (the route turning round) starts
+// another. So a way driven in two parts at different times counts twice.
+const waysDrivenLess = (route, relationMembers) => {
+    const listed = new Map()
+    for (const member of relationMembers) {
+        if (member.type !== "way" || !WAY_ROLES.includes(member.role)) continue
+        const id = String(member.id)
+        listed.set(id, (listed.get(id) ?? 0) + 1)
+    }
+
+    const driven = new Map() // OSM way id -> { passes, piece }
+    let previous = null
+    for (const { way } of route.ways) {
+        const id = baseWayId(way.id)
+        const before = previous
+        previous = way.id
+        if (before !== null && baseWayId(before) === id && before !== way.id) continue
+        const entry = driven.get(id)
+        if (entry) entry.passes++
+        else driven.set(id, { passes: 1, piece: way.id })
+    }
+
+    return [...driven].filter(([id, { passes }]) => passes < (listed.get(id) ?? 0)).map(([, { piece }]) => piece)
+}
+
 // ways: Map of id -> way (the members); collections: the member stops;
 // relationMembers: the relation's current members; hiddenMembers: those of
 // them that were not loaded (see relationBuilder.keepHiddenMembers).
@@ -239,6 +272,17 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
 
     if (search.doubledBack?.length > 0)
         warnings.push(warning(SEVERITY_LOW, WARNING_DOUBLED_BACK, "The route drives some ways out and back without reaching a stop in between", search.doubledBack))
+
+    const drivenLess = waysDrivenLess(route, relationMembers)
+    if (drivenLess.length > 0)
+        warnings.push(
+            warning(
+                SEVERITY_LOW,
+                WARNING_WAYS_DRIVEN_LESS,
+                "Routes driving a loop more than once are currently unsupported. Uploading from here will remove repeat passes of these ways.",
+                drivenLess,
+            ),
+        )
 
     let unusedWayIds = [...ways.keys()].filter((id) => !routeWayIds.has(id))
     warnings.push(...turnRestrictionWarnings(route, ways, unusedWayIds, search))

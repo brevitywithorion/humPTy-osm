@@ -741,6 +741,52 @@ test("a stop the route does not pass is reported", async () => {
     assert.deepEqual(route.warnings.find((w) => w.message === "Some stops are far away").extra, ["node/104"])
 })
 
+// https://github.com/watmildon/humPTy-osm/issues/78
+// A route out and back along way 10 that turns round in the loop 12, 13 at the
+// end of the service road 11, both on the way out and on the way back. The
+// loop's one stop (101) is listed once, so the second lap reaches no new stop.
+//
+//          4
+//        12 13
+//           3
+//           | 11
+//   1 - 10 - 2 - 14 - 5 (turning circle)
+const lapTwice = (ways) => ({
+    nodes: { 1: at(0), 2: at(2), 3: at(2, 1), 4: at(2, 2), 6: at(2.5, 1.5), 5: at(5), 101: at(1.9, 2), 102: at(4, -0.1) },
+    nodeTags: { 101: PLATFORM("Loop"), 102: PLATFORM("Far End"), 5: { highway: "turning_circle" } },
+    ways: {
+        10: { nodes: [1, 2], tags: ROAD },
+        11: { nodes: [2, 3], tags: ROAD },
+        12: { nodes: [3, 4], tags: { ...ROAD, oneway: "yes" } },
+        13: { nodes: [4, 6, 3], tags: { ...ROAD, oneway: "yes" } },
+        14: { nodes: [2, 5], tags: ROAD },
+    },
+    relations: {
+        1: {
+            tags: ROUTE_TAGS,
+            members: [["node", 101, "platform"], ["node", 102, "platform"], ...ways.map((id) => ["way", id, ""])],
+        },
+    },
+})
+const fewerPasses = (route) => route.warnings.find((w) => w.code === "ways_driven_less")
+
+test("a lap the relation drives and the route does not is reported", async () => {
+    const { engine, query } = await load(lapTwice([10, 11, 12, 13, 11, 14, 14, 11, 12, 13, 11, 10]))
+    const route = await engine.call("calc_route", calcInput(1, query))
+
+    // the route found has one lap: this is what the warning is about
+    assert.equal(wayIds(route).filter((id) => id === "12").length, 1)
+    assert.ok(fewerPasses(route), messages(route).join())
+    assert.deepEqual([...fewerPasses(route).extra].sort(), ["11", "12", "13"])
+})
+
+test("a way the route drives as often as the relation lists it is not reported", async () => {
+    const { engine, query } = await load(lapTwice([10, 11, 12, 13, 11, 14, 14, 10]))
+    const route = await engine.call("calc_route", calcInput(1, query))
+
+    assert.equal(fewerPasses(route), undefined, messages(route).join())
+})
+
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
     const definition = street()
     definition.relations[1].members = [

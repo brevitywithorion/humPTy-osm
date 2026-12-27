@@ -61,6 +61,12 @@ export const WARNING_TURN_RESTRICTION_AVOIDED = "turn_restriction_avoided"
 // member stop in between: a detour that serves nothing, which mostly means
 // that ways are selected that the route does not take. Low: a bus may turn
 // round like that. extra: the ids of the ways.
+// The relation lists some ways more times than the route drives them, so that
+// the change would take a pass out of it: a second lap of a loop that reaches
+// no new stop, say (https://github.com/watmildon/humPTy-osm/issues/78). Low: the
+// relation may be what is wrong. extra: one piece of each of those ways, as
+// the route drives it.
+export const WARNING_WAYS_DRIVEN_LESS = "ways_driven_less"
 export const WARNING_DOUBLED_BACK = "doubled_back"
 
 // The ways are too many to choose between: the search for the route gave up
