@@ -787,6 +787,62 @@ test("a way the route drives as often as the relation lists it is not reported",
     assert.equal(fewerPasses(route), undefined, messages(route).join())
 })
 
+// https://github.com/watmildon/humPTy-osm/issues/76
+// The route comes in from the east, passes node 3 westbound, goes round a block
+// and ends back at node 3, eastbound. The terminus is there: its stop position
+// is node 3, and its platform is south of it, on the kerb side only eastbound,
+// and a metre east of where way 12 ends.
+//
+//   7 - 23 - 6
+//   |        |        westbound stop 102            start
+//  24       22                       
+//   8 - 25 - 5 ------- 12 ----------- 3 - 11 - 2 - 10 - 1
+//                                     101
+const block = () => {
+    const oneway = { ...ROAD, oneway: "yes" }
+    return {
+        nodes: { 1: at(5), 2: at(3.2), 3: at(3), 5: at(1), 6: at(1, 1), 7: at(0, 1), 8: at(0), 101: at(3.012, -0.07), 102: at(2, 0.07), 103: at(4.5, 0.07) },
+        nodeTags: {
+            3: { public_transport: "stop_position", bus: "yes", name: "Terminus" },
+            101: PLATFORM("Terminus"),
+            102: PLATFORM("Outbound"),
+            103: PLATFORM("Start"),
+        },
+        ways: {
+            10: { nodes: [1, 2], tags: ROAD },
+            11: { nodes: [2, 3], tags: ROAD },
+            12: { nodes: [3, 5], tags: ROAD },
+            22: { nodes: [5, 6], tags: oneway },
+            23: { nodes: [6, 7], tags: oneway },
+            24: { nodes: [7, 8], tags: oneway },
+            25: { nodes: [8, 5], tags: oneway },
+        },
+        relations: {
+            1: {
+                tags: ROUTE_TAGS,
+                members: [
+                    ["node", 103, "platform_entry_only"],
+                    ["node", 102, "platform"],
+                    ["node", 3, "stop_exit_only"],
+                    ["node", 101, "platform_exit_only"],
+                    ...[10, 11, 12, 22, 23, 24, 25, 12].map((id) => ["way", id, ""]),
+                ],
+            },
+        },
+    }
+}
+
+test("a terminus at a junction is served where the route arrives with it on the kerb side", async () => {
+    const { engine, query } = await load(block())
+    const route = await engine.call("calc_route", { ...calcInput(1, query), startWay: "10", stopWay: "12" })
+
+    assert.deepEqual(wayIds(route), ["10", "11", "12", "22", "23", "24", "25", "12"])
+    assert.deepEqual(
+        memberList(route).filter((m) => m.startsWith("node/")),
+        ["node/103:platform_entry_only", "node/102:platform", "node/3:stop_exit_only", "node/101:platform_exit_only"],
+    )
+})
+
 test("existing roles are kept where they fit, and new members get the standard ones", async () => {
     const definition = street()
     definition.relations[1].members = [

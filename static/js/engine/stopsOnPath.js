@@ -14,8 +14,10 @@ const isRightHandSide = (start, end, test) => {
 }
 
 // The closest point of the segment from a to b to a point: { distance in
-// metres, t: where it is, 0 at a and 1 at b }. In radians; flat, around the
-// point, which is plenty for the distances of a stop from a road.
+// metres, t: where it is, 0 at a and 1 at b, past: how many metres beyond a or
+// b the point is, along the line of the segment, 0 when it is between them }.
+// In radians; flat, around the point, which is plenty for the distances of a
+// stop from a road.
 const segmentDistance = (pointRad, aRad, bRad) => {
     const cosLat = Math.cos(pointRad[0])
     const flat = ([lat, lon]) => [(lon - pointRad[1]) * cosLat * EARTH_RADIUS, (lat - pointRad[0]) * EARTH_RADIUS]
@@ -24,29 +26,32 @@ const segmentDistance = (pointRad, aRad, bRad) => {
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
     const lengthSquared = dx * dx + dy * dy
     // the point is at the origin
-    const t = lengthSquared > 0 ? Math.min(1, Math.max(0, -(a[0] * dx + a[1] * dy) / lengthSquared)) : 0
-    return { distance: Math.hypot(a[0] + t * dx, a[1] + t * dy), t }
+    const along = lengthSquared > 0 ? -(a[0] * dx + a[1] * dy) / lengthSquared : 0
+    const t = Math.min(1, Math.max(0, along))
+    return { distance: Math.hypot(a[0] + t * dx, a[1] + t * dy), t, past: Math.abs(along - t) * Math.sqrt(lengthSquared) }
 }
 
 // How far a point is from a way, measured to its line, in metres, and whether
 // it is beside the way: the closest point of the way to it is not one of the
 // way's ends, which would put the point past that end. A closed way has no
-// ends. -> { distance, beside }
+// ends. -> { distance, beside, past: how many metres past that end it is, 0
+// when it is beside the way }
 const besideWay = (pointRad, way) => {
     const latLngsRad = way.latLngs.map(radiansPair)
-    if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, latLngsRad[0], true), beside: true }
+    if (latLngsRad.length < 2) return { distance: haversineDistance(pointRad, latLngsRad[0], true), beside: true, past: 0 }
     const closed = sameLatLng(way.latLngs[0], way.latLngs.at(-1))
     let best = Infinity
     let beside = false
+    let past = 0
     const last = latLngsRad.length - 2
     for (let i = 0; i <= last; i++) {
-        const { distance, t } = segmentDistance(pointRad, latLngsRad[i], latLngsRad[i + 1])
+        const { distance, t, past: beyond } = segmentDistance(pointRad, latLngsRad[i], latLngsRad[i + 1])
         const atEnd = !closed && ((i === 0 && t === 0) || (i === last && t === 1))
         // of equally close points, one that is not an end
-        if (distance < best) [best, beside] = [distance, !atEnd]
-        else if (distance === best && !atEnd) beside = true
+        if (distance < best) [best, beside, past] = [distance, !atEnd, atEnd ? beyond : 0]
+        else if (distance === best && !atEnd) [beside, past] = [true, 0]
     }
-    return { distance: best, beside }
+    return { distance: best, beside, past }
 }
 
 // How much farther from a platform than the closest way another way through
@@ -204,7 +209,12 @@ export const sortStopsOnPath = (collections, ways, { alongStopPosition = false }
         for (const [way, from, to] of stopWays) {
             if (way === owners[index][1]) continue
             const beside = besideWay(collectionRad, way)
-            if (!beside.beside || beside.distance > distance + ALSO_NEXT_TO) continue
+            // A stop position at the end of a way, where the route arrives and
+            // ends, say, can have its platform a little past that end
+            // (https://github.com/watmildon/humPTy-osm/issues/76). It still has
+            // to be off to the side, not ahead: past the end by no more than
+            // half its distance from the end.
+            if (beside.past > beside.distance / 2 || beside.distance > distance + ALSO_NEXT_TO) continue
             // the way's closest coordinate; of equally close ones, the highest index
             let closest = from
             let closestDistance = Infinity
