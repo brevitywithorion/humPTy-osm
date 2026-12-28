@@ -83,8 +83,10 @@ The editor and its engine follow these lines:
   placed or updated gets a warning. The aim is that nothing is dropped or changed silently; where
   the editor still does that, it is a bug.
 - **Do not create broken data.** A way is cut only where the route enters it, leaves it or turns
-  round on it. The other relations of a cut way are updated when they are of a kind the engine
-  knows, and the upload is refused when they are not. Damage that is already in OpenStreetMap is
+  round on it, and a roundabout also where other public transport routes enter and leave it: a
+  PTv2 route then lists the part it drives, an older one all of it, as two branches with the role
+  `forward`. The other relations of a cut way are updated when they are of a kind
+  the engine knows, and the upload is refused when they are not. Damage that is already in OpenStreetMap is
   left for the mapper to tidy in another editor.
 - **A route a bus would drive.** A way is driven twice in the same direction only to serve a
   stop, not to take in a way that was selected: such a way is reported as unused. Turn

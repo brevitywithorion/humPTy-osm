@@ -36,7 +36,14 @@
 // b0 and bn, so no piece runs across it, and it stays a cut where joining
 // across it would do; a route that drives across it has two members for that
 // pass (joining across it would need every step that reads the pieces in
-// order to handle a ring that starts part-way round). The pieces come from the
+// order to handle a ring that starts part-way round).
+//
+// A roundabout that the route cuts is cut once more where other public
+// transport routes go onto it and off it (cutFurther), as their members follow
+// from that (see parentRelations.js). Which routes those are is known only when the change is
+// made: a calculated route's own member list names the pieces without these cuts.
+//
+// The pieces come from the
 // piece numbers and the directions alone, so the member list can be made
 // without the pieces' nodes.
 import { elementId, splitElementId } from "./elementId.js"
@@ -121,7 +128,8 @@ export const joinedNodes = (pieces) => pieces.flatMap((piece, i) => (i === 0 ? p
 // and the other editor pieces of its ways (route.extraWaysToUpdate).
 // -> { splitWays: Set of way ids, piecesByWay: Map of way id -> Map of piece
 // number -> piece id, pieces: Map of piece id -> { id, nodes }, pieceOf: Map of
-// editor piece id -> the uploaded piece that holds it }
+// editor piece id -> the uploaded piece that holds it, onewayOf: Map of split
+// way id -> 1, -1 or 0, which way the route's vehicles may go along it }
 // Every editor piece of a way that is cut must be there: they are joined.
 export const cutForUpload = (route) => {
     const editorPieces = new Map()
@@ -131,6 +139,7 @@ export const cutForUpload = (route) => {
     const piecesByWay = new Map()
     const pieces = new Map()
     const pieceOf = new Map()
+    const onewayOf = new Map()
     const cuts = cutsOf(stretchesOf(route.ways))
     for (const [wayId, { count, bounds }] of [...cuts].sort((a, b) => a[0] - b[0])) {
         if (bounds.length === 2) continue
@@ -140,6 +149,7 @@ export const cutForUpload = (route) => {
         if (missing.length > 0) throw new AssertionError(`Split ways are not complete: way ${wayId} lacks ${missing.join(", ")}`)
 
         splitWays.add(wayId)
+        onewayOf.set(wayId, editorPieces.get(editorIds[0]).oneway ?? 0)
         const numbered = new Map()
         const total = bounds.length - 1
         for (let k = 1; k <= total; k++) {
@@ -151,5 +161,38 @@ export const cutForUpload = (route) => {
         }
         piecesByWay.set(wayId, numbered)
     }
-    return { splitWays, piecesByWay, pieces, pieceOf }
+    return { splitWays, piecesByWay, pieces, pieceOf, onewayOf }
+}
+
+// A cut (as cutForUpload gives it) with some of its ways cut at more nodes.
+// nodesByWay: Map of way id -> Set of node ids; those that are ends of pieces
+// already make no difference.
+// -> the same, with the pieces numbered anew, and with finer: Map of piece id
+// in the cut given -> its piece ids now, in the order of the way
+export const cutFurther = (cut, nodesByWay) => {
+    const piecesByWay = new Map()
+    const pieces = new Map()
+    const finer = new Map()
+    for (const [wayId, numbered] of cut.piecesByWay) {
+        const at = nodesByWay.get(wayId) ?? new Set()
+        const parts = [] // [piece id in the cut given, nodes]
+        for (const [, pieceId] of [...numbered].sort((a, b) => a[0] - b[0])) {
+            let nodes = []
+            for (const [i, node] of cut.pieces.get(pieceId).nodes.entries()) {
+                nodes.push(node)
+                if (i === 0 || i === cut.pieces.get(pieceId).nodes.length - 1 || !at.has(node)) continue
+                parts.push([pieceId, nodes])
+                nodes = [node]
+            }
+            parts.push([pieceId, nodes])
+        }
+        piecesByWay.set(wayId, new Map())
+        for (const [i, [pieceId, nodes]] of parts.entries()) {
+            const id = elementId(wayId, i + 1, parts.length)
+            piecesByWay.get(wayId).set(i + 1, id)
+            pieces.set(id, { id, nodes })
+            finer.set(pieceId, [...(finer.get(pieceId) ?? []), id])
+        }
+    }
+    return { ...cut, piecesByWay, pieces, finer }
 }

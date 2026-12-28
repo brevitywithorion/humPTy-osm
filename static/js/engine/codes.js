@@ -43,6 +43,12 @@ export const WARNING_RELATION_INVALID = "relation_invalid"
 // It is of a kind, or in a shape, that this editor does not update: the user
 // has to change it in another editor.
 export const WARNING_RELATION_NOT_UPDATED = "relation_not_updated"
+// The route splits a closed way of another PTv2 route, which gets every piece
+// of it, as it is not clear which it drives: a loop driven either way round, or
+// one the ways before and after it do not meet at one node each. Low: that
+// route should be looked at after the upload. One warning for each route and
+// roundabout; extra: [the relation's id, the way's id].
+export const WARNING_RELATION_CHECK_ROUNDABOUT = "relation_check_roundabout"
 
 // The route makes a turn that a turn restriction does not allow its vehicles
 // (see turnRestrictions.js). It does so only to reach its end or a member

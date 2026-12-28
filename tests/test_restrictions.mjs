@@ -156,13 +156,14 @@ test("the warnings stop the route from being finished, and uploading refuses", a
 })
 
 // A roundabout split by the route: closed ways. Here the relation labelled A
-// (and B) is updated, or left out with a warning.
+// (and B) is updated, or left out with a warning. The other routes are PTv2:
+// they get the pieces they drive.
 const ROUND = (...pieces) => pieces.map((piece) => `-:R:${piece}`)
 const ROUNDABOUTS = {
-    1: { title: "another route through the roundabout", relations: { A: ["-:V", ...ROUND("w-e", "e-w"), "-:Z"] } },
-    2: { title: "roundabout drawn from another arm", relations: { A: ["-:V", ...ROUND("w-e", "e-n", "n-w"), "-:Z"] } },
-    3: { title: "roundabout drawn from a node between arms", relations: { A: ["-:V", ...ROUND("w-e", "e-nw", "nw-w"), "-:Z"] } },
-    4: { title: "another route enters from another arm", relations: { A: ["-:N", ...ROUND("w-e", "e-w"), "-:V"] } },
+    1: { title: "another route through the roundabout", relations: { A: ["-:V", ...ROUND("w-e"), "-:Z"] } },
+    2: { title: "roundabout drawn from another arm", relations: { A: ["-:V", ...ROUND("w-e"), "-:Z"] } },
+    3: { title: "roundabout drawn from a node between arms", relations: { A: ["-:V", ...ROUND("w-e"), "-:Z"] } },
+    4: { title: "another route enters from another arm: cut there too", relations: { A: ["-:N", ...ROUND("n-w"), "-:V"] } },
     5: { title: "another route starts on the roundabout", relations: { A: [...ROUND("e-n", "n-w", "w-e"), "-:Z"] } },
     6: { title: "another route turns around on the roundabout", relations: { A: ["-:V", ...ROUND("w-e", "e-w"), "-:V"] } },
     7: {

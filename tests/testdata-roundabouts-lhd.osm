@@ -673,7 +673,7 @@
     <tag k='name' v='Test 1: another route through the roundabout' />
     <tag k='_test_notes' v='R is drawn from node w. Another bus route, V, R, Z, takes the same way through.' />
     <tag k='_test_edit' v='Deselect the pieces of R that the route does not use (from e round by s to w). R is cut only at e: it is drawn from w.' />
-    <tag k='_test_expected' v='Other route: V, then both pieces of R from w round once (w-e, e-w), then Z. R is cut only at e, where the route leaves it: w, where it enters, is where R is drawn from.' />
+    <tag k='_test_expected' v='Other route: V, then the piece of R it drives (w-e), then Z. R is cut only at e, where the route leaves it: w, where it enters, is where R is drawn from.' />
     <tag k='_test_id' v='1' />
   </relation>
   <relation id='-21'>
@@ -682,9 +682,10 @@
     <member type='way' ref='-15' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
-    <tag k='_test_expected' v='V, R w-e, e-w, Z' />
+    <tag k='_test_expected' v='V, R w-e, Z' />
     <tag k='_test_id' v='1' />
     <tag k='_test_label' v='A' />
   </relation>
@@ -701,7 +702,7 @@
     <tag k='name' v='Test 2: roundabout drawn from another arm' />
     <tag k='_test_notes' v='R is drawn from node s. As test 1, but R is drawn from the south arm, so R keeps its id on the piece s-w, and stays cut at s, where it is drawn from: three pieces.' />
     <tag k='_test_edit' v='Deselect the pieces of R that the route does not use (from e round by s to w). R is split at e and w.' />
-    <tag k='_test_expected' v='Other route: V, then all three pieces of R from w round once (w-e, e-s, s-w), then Z.' />
+    <tag k='_test_expected' v='Other route: V, then the piece of R it drives (w-e), then Z.' />
     <tag k='_test_id' v='2' />
   </relation>
   <relation id='-42'>
@@ -710,9 +711,10 @@
     <member type='way' ref='-36' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
-    <tag k='_test_expected' v='V, R w-e, e-s, s-w, Z' />
+    <tag k='_test_expected' v='V, R w-e, Z' />
     <tag k='_test_id' v='2' />
     <tag k='_test_label' v='A' />
   </relation>
@@ -729,7 +731,7 @@
     <tag k='name' v='Test 3: roundabout drawn from a node between arms' />
     <tag k='_test_notes' v='R is drawn from node sw. As test 1, but R is drawn from sw, which is not a junction. R stays cut at sw, where it is drawn from, so it has three pieces.' />
     <tag k='_test_edit' v='Deselect the pieces of R that the route does not use (from e round by s to w). R is split at e and w.' />
-    <tag k='_test_expected' v='Other route: V, then all three pieces from w round once (w-e, e-sw, sw-w), then Z.' />
+    <tag k='_test_expected' v='Other route: V, then the piece of R it drives (w-e), then Z.' />
     <tag k='_test_id' v='3' />
   </relation>
   <relation id='-63'>
@@ -738,9 +740,10 @@
     <member type='way' ref='-57' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
-    <tag k='_test_expected' v='V, R w-e, e-sw, sw-w, Z' />
+    <tag k='_test_expected' v='V, R w-e, Z' />
     <tag k='_test_id' v='3' />
     <tag k='_test_label' v='A' />
   </relation>
@@ -757,7 +760,7 @@
     <tag k='name' v='Test 4: another route enters from another arm' />
     <tag k='_test_notes' v='R is drawn from node w. Another bus route, Y, R, V, enters from the south arm and leaves at w.' />
     <tag k='_test_edit' v='Deselect the pieces of R that the route does not use (from e round by s to w). R is cut only at e: it is drawn from w.' />
-    <tag k='_test_expected' v='Other route: Y, then both pieces of R, ending with the piece into w, where V starts (w-e, e-w), then V. No piece starts at s, where Y meets R.' />
+    <tag k='_test_expected' v='Other route: Y, then the piece of R it drives (s-w), then V. R is cut at s too, where Y meets it.' />
     <tag k='_test_id' v='4' />
   </relation>
   <relation id='-84'>
@@ -766,9 +769,10 @@
     <member type='way' ref='-76' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
-    <tag k='_test_expected' v='Y, R w-e, e-w, V' />
+    <tag k='_test_expected' v='Y, R s-w, V' />
     <tag k='_test_id' v='4' />
     <tag k='_test_label' v='A' />
   </relation>
@@ -793,6 +797,7 @@
     <member type='way' ref='-99' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
     <tag k='_test_expected' v='R e-s, s-w, w-e, Z' />
@@ -821,6 +826,7 @@
     <member type='way' ref='-118' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='bus' />
+    <tag k='public_transport:version' v='2' />
     <tag k='ref' v='O' />
     <tag k='name' v='Other route' />
     <tag k='_test_expected' v='V, R w-e, e-w, V' />

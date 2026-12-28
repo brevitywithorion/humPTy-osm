@@ -15,6 +15,7 @@ import {
     WARNING_DOUBLED_BACK,
     WARNING_WAYS_DRIVEN_LESS,
     WARNING_MEMBERS_NOT_LOADED,
+    WARNING_RELATION_CHECK_ROUNDABOUT,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
     WARNING_STOPS_FAR_AWAY,
@@ -241,7 +242,7 @@ const processRouteWarnings = (data) => {
             }
 
             editWarnings.appendChild(child)
-        } else if ((warning.code === WARNING_RELATION_INVALID || warning.code === WARNING_RELATION_NOT_UPDATED) && Number.isSafeInteger(warning.extra[0])) {
+        } else if ([WARNING_RELATION_CHECK_ROUNDABOUT, WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED].includes(warning.code) && Number.isSafeInteger(warning.extra[0])) {
             // the relation to fix or edit elsewhere
             const url = `https://www.openstreetmap.org/relation/${warning.extra[0]}`
             editWarnings.appendChild(

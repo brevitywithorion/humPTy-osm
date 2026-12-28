@@ -15,6 +15,18 @@
 //   on; the wiki defines none of them). A way under a bridge is often a long
 //   road, a member whole: all its pieces cover just what it covered.
 //
+//   One exception, for the roundabouts of public transport routes. In order
+//   round the ring, the pieces would end back at the entry, a gap before the
+//   next member. So a closed one-way way that is cut is cut where these routes
+//   enter and leave it as well (see ringCrossing), and then:
+//   - a PTv2 route (public_transport:version=2), which lists what it drives, in
+//     order, gets the pieces it drives (see drivenPieces);
+//   - an older one, which often has both directions in one list, gets every
+//     piece, as two branches from the entry to the exit, with the role forward
+//     (see branchPieces).
+//   Where it is not clear where the route enters and leaves, it gets every
+//   piece in order, as any other route does.
+//
 // ONE PIECE (https://github.com/watmildon/humPTy-osm/issues/12): a from or to
 // way is replaced by the one piece at the junction; a via way by all its
 // pieces, in order from the from way to the to way. Only valid relations:
@@ -40,6 +52,7 @@
 // A relation that breaks the rules of its kind is invalid: the user should
 // fix it on OpenStreetMap. One that is valid but not in a supported shape is
 // unsupported: the user handles it in another editor.
+import { AssertionError } from "./errors.js"
 
 const ALL_PIECES_TYPES = new Set(["route", "multipolygon", "boundary", "street", "associatedStreet", "bridge", "tunnel"])
 
@@ -59,6 +72,70 @@ export const relationKind = (tags) => {
     if (type === "connectivity") return KIND_CONNECTIVITY
     if (type === "destination_sign") return KIND_DESTINATION_SIGN
     return null
+}
+
+// Does the relation list the ways it drives in order, one direction only?
+export const listsWaysInOrder = (tags) => tags.type === "route" && tags["public_transport:version"] === "2"
+
+// An older public transport route, on roads or tram tracks: it may list both
+// directions together. Not a hiking or cycling route, say: a roundabout is not
+// one-way for people on foot, and the role forward would say that it is.
+const ROAD_TRANSPORT = new Set(["bus", "trolleybus", "coach", "minibus", "share_taxi", "tram"])
+export const mayListBothDirections = (tags) => tags.type === "route" && !listsWaysInOrder(tags) && ROAD_TRANSPORT.has(tags.route)
+
+// The node where a neighbouring member way meets the ring: one of its ends,
+// or else any node of it. null when there is none, or more than one.
+const meetingNode = (ring, nodes) => {
+    const onRing = new Set(ring)
+    const shared = (list) => [...new Set(list.filter((node) => onRing.has(node)))]
+    const atEnds = shared(ends(nodes))
+    const found = atEnds.length > 0 ? atEnds : shared(nodes)
+    return found.length === 1 ? found[0] : null
+}
+
+// Where a route goes onto and off a closed way (a roundabout) that it lists
+// between two other ways.
+// ring: its node ids; oneway: 1, -1 or 0, as overpass.onewayOf; before, after:
+// the node ids of the member ways before and after it, null where the route
+// starts or ends on the ring, [] when they are not known.
+// -> { entry, exit }: nodes. Where the route starts (or ends) on the ring it
+// is not known at which node: it gets the whole way round to its exit (or
+// from its entry), so both are that node. null when it is not clear.
+export const ringCrossing = (ring, oneway, before, after) => {
+    if (oneway === 0 || (before === null && after === null)) return null
+    const entry = before && meetingNode(ring, before)
+    const exit = after && meetingNode(ring, after)
+    if ((before && entry === null) || (after && exit === null)) return null
+    return { entry: entry ?? exit, exit: exit ?? entry }
+}
+
+// The pieces of a closed way from the entry to the exit, all of them when
+// they are the same node. The way must be cut at both.
+// pieces: node ids of each piece, in the order of the way.
+// -> indexes into pieces, in the order driven
+export const drivenPieces = (pieces, oneway, { entry, exit }) => {
+    const order = pieces.map((_, i) => i)
+    if (oneway === -1) order.reverse()
+    const [first, last] = oneway === -1 ? [-1, 0] : [0, -1]
+    const from = order.findIndex((i) => pieces[i].at(first) === entry)
+    const to = order.findIndex((i) => pieces[i].at(last) === exit)
+    if (from < 0 || to < 0) throw new AssertionError(`A roundabout is not cut at the nodes ${entry} and ${exit}`)
+    const count = ((to - from + order.length) % order.length) + 1
+    return Array.from({ length: count }, (_, k) => order[(from + k) % order.length])
+}
+
+// All the pieces of a closed way, for a route that may drive it in both
+// directions: those from the entry to the exit, then those of the way back, also
+// listed from the entry to the exit, against the direction driven. This is how
+// JOSM lists the two carriageways of a road, and it takes them for that only
+// with a role that says which way they are driven. When the entry and the exit
+// are the same node: once round from there, with no role needed.
+// -> { order: indexes into pieces, role: for the members that have none }
+export const branchPieces = (pieces, oneway, { entry, exit }) => {
+    const there = drivenPieces(pieces, oneway, { entry, exit })
+    if (entry === exit) return { order: there, role: "" }
+    const back = drivenPieces(pieces, oneway, { entry: exit, exit: entry })
+    return { order: [...there, ...back.reverse()], role: oneway === -1 ? "backward" : "forward" }
 }
 
 // The kinds whose every member way is needed to check them.

@@ -3,11 +3,11 @@
 // only part of one, as cutWays.js describes).
 import { ERROR_RELATION_CONFLICT, ERROR_RELATIONS_NOT_UPDATED, ERROR_WAY_CONFLICT } from "./codes.js"
 import { BUS_COLLECTION_SEARCH_AREA, CHANGESET_ID_PLACEHOLDER, CREATED_BY } from "./config.js"
-import { cutForUpload, cutMemberIds, joinedNodes } from "./cutWays.js"
+import { cutForUpload, cutFurther, cutMemberIds, joinedNodes } from "./cutWays.js"
 import { elementId, splitElementId } from "./elementId.js"
 import { ApiError, AssertionError } from "./errors.js"
 import { haversineDistance, latLngKey } from "./geo.js"
-import { KIND_ALL_PIECES, relationKind, relationLabel, relationTags, updateMembers } from "./parentRelations.js"
+import { KIND_ALL_PIECES, branchPieces, drivenPieces, listsWaysInOrder, mayListBothDirections, relationKind, relationLabel, relationTags, ringCrossing, updateMembers } from "./parentRelations.js"
 import { bestOf, isStopRole, typedId } from "./stops.js"
 import { applyTagChanges } from "./tags.js"
 import { WAY_ROLES } from "./turnPoints.js"
@@ -281,13 +281,56 @@ const stripMetadata = (element, includeChangesetId) => {
 
 const hasEndNode = (way, nodeId) => way.nd[0]["@ref"] === nodeId || way.nd[way.nd.length - 1]["@ref"] === nodeId
 
+// Where the other public transport routes go onto and off the roundabouts that
+// are cut, so that these are cut there too (see parentRelations.js).
+// cut: as cutForUpload gives it.
+// -> { cut: with those cuts (see cutWays.cutFurther), crossings: Map of
+// relation member -> its crossing (see parentRelations.ringCrossing), with
+// both: whether the route may drive it in both directions. null where the
+// crossing of a PTv2 route is not clear }
+const cutForOthers = (ignoreRelationId, cut, parents) => {
+    const crossings = new Map()
+    const nodesByWay = new Map()
+    for (const [wayId, numbered] of cut.piecesByWay) {
+        const ring = joinedNodes([...numbered].sort((a, b) => a[0] - b[0]).map(([, id]) => cut.pieces.get(id)))
+        if (ring[0] !== ring.at(-1)) continue
+
+        const nodes = new Set()
+        nodesByWay.set(wayId, nodes)
+        for (const relation of parents.relations.get(wayId) ?? []) {
+            const tags = relationTags(relation)
+            const both = mayListBothDirections(tags)
+            if (relation["@id"] === ignoreRelationId || !(both || listsWaysInOrder(tags))) continue
+
+            // the ways it drives, without its stops and platforms
+            const driven = relation.member.filter((m) => m["@type"] === "way" && WAY_ROLES.includes(m["@role"]))
+            const nodesOf = (member) => (member ? (parents.ways.get(member["@ref"])?.nd ?? []).map((nd) => Number(nd["@ref"])) : null)
+            for (const [i, member] of driven.entries()) {
+                if (member["@ref"] !== wayId || driven.length === 1) continue
+                const crossing = ringCrossing(ring, cut.onewayOf.get(wayId), nodesOf(driven[i - 1]), nodesOf(driven[i + 1]))
+                if (crossing) {
+                    crossings.set(member, { ...crossing, both })
+                    nodes.add(crossing.entry).add(crossing.exit)
+                } else if (!both) crossings.set(member, null)
+            }
+        }
+    }
+    return { cut: cutFurther(cut, nodesByWay), crossings }
+}
+
 // Updates the other relations of the split ways, as parentRelations.js
 // describes: changes the relations of `parents`. -> { relations: the changed
 // ones, problems: [{ relation, tags, problem, invalid }] for those left as
-// they are, which this editor does not update }
-const updateRelationsAfterSplit = (ignoreRelationId, splitWays, parents, piecesByWay, wayById, uniqueIds, nativeIds) => {
+// they are, which this editor does not update, unclear: [{ relation, tags,
+// wayId }] for the PTv2 routes that get every piece of a closed way, as it is
+// not clear which they drive }
+// cut, crossings: as cutForOthers gives them for these very `parents`.
+const updateRelationsAfterSplit = (ignoreRelationId, { cut, crossings }, parents, uniqueIds, nativeIds) => {
+    const { piecesByWay, pieces: wayById, onewayOf } = cut
+    const splitWays = [...cut.splitWays].sort((a, b) => a - b) // it decides the order of the result
     const result = new Map()
     const problems = []
+    const unclear = []
     const kinds = new Map() // relation id -> its kind, once it has been looked at
 
     // the pieces of each split way, in order, with the ids they get
@@ -329,6 +372,7 @@ const updateRelationsAfterSplit = (ignoreRelationId, splitWays, parents, piecesB
 
             result.set(relation["@id"], relation)
             const members = relation.member
+            if (members.some((m) => m["@ref"] === wayId && crossings.get(m) === null)) unclear.push({ relation, tags: relationTags(relation), wayId })
 
             // a neighbouring member, if it is a way with known nodes
             const neighbourWay = (index) => {
@@ -363,9 +407,22 @@ const updateRelationsAfterSplit = (ignoreRelationId, splitWays, parents, piecesB
 
                 // replace the original way in the member list with the pieces
                 members.splice(memberIndex, 1)
-                const insert = (pieceId) => {
-                    members.splice(memberIndex, 0, { "@type": "way", "@ref": uniqueIds.get(pieceId) ?? pieceId, "@role": role })
+                const insert = (pieceId, pieceRole = role) => {
+                    members.splice(memberIndex, 0, { "@type": "way", "@ref": uniqueIds.get(pieceId) ?? pieceId, "@role": pieceRole })
                     memberIndex += 1
+                }
+
+                // a roundabout of a public transport route: only what a PTv2
+                // route drives, both branches for an older one
+                const crossing = crossings.get(member)
+                if (crossing) {
+                    const pieceNodes = pieces.map((pieceId) => wayById.get(pieceId).nodes)
+                    const oneway = onewayOf.get(wayId)
+                    if (crossing.both) {
+                        const branches = branchPieces(pieceNodes, oneway, crossing)
+                        for (const index of branches.order) insert(pieces[index], role || branches.role)
+                    } else for (const index of drivenPieces(pieceNodes, oneway, crossing)) insert(pieces[index])
+                    continue
                 }
 
                 // Every piece goes in, so that the relation covers what it
@@ -378,7 +435,7 @@ const updateRelationsAfterSplit = (ignoreRelationId, splitWays, parents, piecesB
         }
     }
 
-    return { relations: [...result.values()], problems }
+    return { relations: [...result.values()], problems, unclear }
 }
 
 // Where an all-pieces relation starts going round a closed way that it has
@@ -408,15 +465,18 @@ export const ringStart = (pieceNodes, beforeWay, afterWay) => {
 // Does the route split any OSM way? Its member list says: it names the pieces.
 export const splitsWays = (route) => (route.members ?? []).some((member) => member.type === "way" && splitElementId(member.id).extraNum !== null)
 
-// The other relations of the ways a route splits that would be left as they
-// are, because this editor does not update them (see parentRelations.js).
+// The other relations of the ways a route splits that the user should hear
+// about (see parentRelations.js). problems: those that would be left as they
+// are, because this editor does not update them. unclear: the PTv2 routes that
+// get every piece of a closed way, as it is not clear which they drive.
 // parents: what source.queryParents gave for the sorted split way ids.
-// -> [{ relation, tags, problem, invalid }]
+// -> { problems: [{ relation, tags, problem, invalid }], unclear: [{ relation, tags, wayId }] }
 export const splitRelationProblems = (relationId, route, parents) => {
-    const { splitWays, piecesByWay, pieces } = cutForUpload(route)
-    if (splitWays.size === 0) return []
-    const splitWayIds = [...splitWays].sort((a, b) => a - b)
-    return updateRelationsAfterSplit(relationId, splitWayIds, structuredClone(parents), piecesByWay, pieces, new Map(), new Map()).problems
+    const cut = cutForUpload(route)
+    if (cut.splitWays.size === 0) return { problems: [], unclear: [] }
+    const copy = structuredClone(parents)
+    const { problems, unclear } = updateRelationsAfterSplit(relationId, cutForOthers(relationId, cut, copy), copy, new Map(), new Map())
+    return { problems, unclear }
 }
 
 // Builds the osmChange document for a route with members (see
@@ -438,7 +498,8 @@ export const splitRelationProblems = (relationId, route, parents) => {
 // the member list must list the ways of the path exactly as the cut gives
 // them, in order, or nothing is built.
 export const buildOsmChange = async (relationId, route, forUpload, source, osm, baseVersion = null) => {
-    const { splitWays, piecesByWay, pieces, pieceOf } = cutForUpload(route)
+    const routeCut = cutForUpload(route)
+    const { splitWays, pieceOf } = routeCut
     // The way members of the ways on the path, and any piece, must be what the
     // cut gives for the path, in that order; the relation's other ways (those
     // the editor did not load) are not compared.
@@ -449,6 +510,24 @@ export const buildOsmChange = async (relationId, route, forUpload, source, osm, 
     const expected = cutMemberIds(route.ways)
     if (named.length !== expected.length || named.some((id, i) => id !== expected[i]))
         throw new AssertionError(`The member list does not fit the route: its ways are ${named.join(", ")}, where the route gives ${expected.join(", ")}`)
+
+    // sorted: it decides the order of the result
+    const splitWayIds = [...splitWays].sort((a, b) => a - b)
+    const relationPromise = osm.getRelationXml(relationId)
+    relationPromise.catch(() => {}) // awaited at the end
+    const waysPromise = splitWays.size > 0 ? osm.getWaysXml(splitWayIds) : null
+    waysPromise?.catch(() => {})
+
+    // the other relations of the split ways, and the cuts their roundabouts
+    // need: the route's own members then name the finer pieces
+    const parents = splitWays.size > 0 ? structuredClone(await source.queryParents(splitWayIds)) : { relations: new Map(), ways: new Map() }
+    const others = cutForOthers(relationId, routeCut, parents)
+    const { piecesByWay, pieces, finer, onewayOf } = others.cut
+    const members = route.members.flatMap((member) => {
+        const ids = member.type === "way" ? finer.get(String(member.id)) : undefined
+        if (!ids) return [member]
+        return (onewayOf.get(splitElementId(member.id).id) === -1 ? ids.toReversed() : ids).map((id) => ({ ...member, id }))
+    })
 
     const uniqueIds = new Map() // piece id -> the OSM id it gets: the way's own for piece 1, a new (negative) one otherwise
     const nativeIds = new Map() // new (negative) id -> OSM way id
@@ -466,12 +545,9 @@ export const buildOsmChange = async (relationId, route, forUpload, source, osm, 
     // the pieces the members name first, then the others in the order of the
     // editor pieces they hold, then any left: where nothing is joined, that
     // is the numbering of the editor pieces
-    for (const member of route.members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
-    for (const way of route.extraWaysToUpdate ?? []) if (pieceOf.has(String(way.id))) give(pieceOf.get(String(way.id)))
+    for (const member of members) if (member.type === "way" && pieces.has(String(member.id))) give(String(member.id))
+    for (const way of route.extraWaysToUpdate ?? []) for (const pieceId of finer.get(pieceOf.get(String(way.id))) ?? []) give(pieceId)
     for (const pieceId of pieces.keys()) give(pieceId)
-
-    const relationPromise = osm.getRelationXml(relationId)
-    relationPromise.catch(() => {}) // awaited at the end
 
     const change = {
         osmChange: {
@@ -483,11 +559,7 @@ export const buildOsmChange = async (relationId, route, forUpload, source, osm, 
     }
 
     if (splitWays.size > 0) {
-        // sorted: it decides the order of the result
-        const splitWayIds = [...splitWays].sort((a, b) => a - b)
-        const parentsPromise = source.queryParents(splitWayIds)
-        parentsPromise.catch(() => {})
-        const ways = await osm.getWaysXml(splitWayIds)
+        const ways = await waysPromise
 
         // the split ways as they are on OpenStreetMap now
         for (const wayData of ways) {
@@ -518,8 +590,7 @@ export const buildOsmChange = async (relationId, route, forUpload, source, osm, 
         }
 
         // the other relations these ways are members of
-        const parents = structuredClone(await parentsPromise)
-        const updated = updateRelationsAfterSplit(relationId, splitWayIds, parents, piecesByWay, pieces, uniqueIds, nativeIds)
+        const updated = updateRelationsAfterSplit(relationId, others, parents, uniqueIds, nativeIds)
         if (forUpload && updated.problems.length > 0) {
             const labels = updated.problems.map(({ relation, tags }) => relationLabel(relation, tags))
             throw new ApiError(
@@ -545,7 +616,7 @@ export const buildOsmChange = async (relationId, route, forUpload, source, osm, 
             { type: "relation", id: Number(relationId) },
         )
     stripMetadata(relationData, forUpload)
-    relationData.member = route.members.map((member) => ({
+    relationData.member = members.map((member) => ({
         "@type": member.type,
         // a piece of a way gets the id given to it above; other members keep theirs
         "@ref": member.type === "way" ? (uniqueIds.get(member.id) ?? member.id) : member.id,

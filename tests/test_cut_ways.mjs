@@ -4,8 +4,9 @@
 // editor cuts it at for clicking. See static/js/engine/cutWays.js.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { cutForUpload, cutMemberIds } from "../static/js/engine/cutWays.js"
+import { cutForUpload, cutFurther, cutMemberIds } from "../static/js/engine/cutWays.js"
 import { createEngine } from "../static/js/engine/engine.js"
+import { branchPieces, drivenPieces, ringCrossing } from "../static/js/engine/parentRelations.js"
 import { ringStart } from "../static/js/engine/relationBuilder.js"
 import { parseXml } from "../static/js/engine/xml.js"
 import { calcInput } from "./support/calcInput.mjs"
@@ -162,6 +163,62 @@ test("another route entering a roundabout between two cuts and leaving at one en
         [e, n, w],
     ]
     assert.equal(ringStart(pieces, xmlWay(100, n), xmlWay(w, 101)), 0) // w-e, then e-w: it ends at w
+})
+
+// a ring 1-2-...-6-1; way 100 + n is an arm at node n
+const arm = (n) => [100 + n, n]
+for (const [title, args, expected] of [
+    ["between two arms", [1, arm(2), arm(5)], [2, 5]],
+    ["out where it came in", [1, arm(3), arm(3)], [3, 3]],
+    ["an arm that meets it part-way along", [1, [101, 1, 102], arm(3)], [1, 3]],
+    ["a route that starts on it: all the way round to its exit", [1, null, arm(3)], [3, 3]],
+    ["a route that ends on it: all the way round from its entry", [1, arm(2), null], [2, 2]],
+    ["the route's only way", [1, null, null], null],
+    ["a two-way loop is not clear", [0, arm(1), arm(3)], null],
+    ["an arm that does not meet it", [1, [200, 201], arm(3)], null],
+    ["an arm with both ends on it", [1, [1, 200, 5], arm(3)], null],
+    ["a neighbour that is not known", [1, [], arm(3)], null],
+])
+    test(`where a route goes onto and off a roundabout: ${title}`, () => {
+        const found = ringCrossing([1, 2, 3, 4, 5, 6, 1], ...args)
+        assert.deepEqual(found && [found.entry, found.exit], expected)
+    })
+
+test("the pieces of a roundabout a route drives", () => {
+    // cut at 1, 3 and 5
+    const pieces = [
+        [1, 2, 3],
+        [3, 4, 5],
+        [5, 6, 1],
+    ]
+    const driven = (oneway, entry, exit) => drivenPieces(pieces, oneway, { entry, exit })
+    assert.deepEqual(driven(1, 1, 3), [0])
+    assert.deepEqual(driven(1, 5, 3), [2, 0]) // across the closing node
+    assert.deepEqual(driven(1, 3, 3), [1, 2, 0]) // all the way round
+    assert.deepEqual(driven(-1, 3, 5), [0, 2]) // against the way's direction
+    assert.deepEqual(driven(-1, 1, 5), [2])
+    assert.throws(() => driven(1, 2, 3), /not cut at the nodes 2 and 3/)
+})
+
+test("the pieces of a roundabout, for a route with both directions in one list", () => {
+    // cut at 1, 3 and 5
+    const pieces = [
+        [1, 2, 3],
+        [3, 4, 5],
+        [5, 6, 1],
+    ]
+    const branches = (oneway, entry, exit) => branchPieces(pieces, oneway, { entry, exit })
+    assert.deepEqual(branches(1, 1, 3), { order: [0, 2, 1], role: "forward" }) // 1-3; then 5-1 and 3-5, the way back from its end
+    assert.deepEqual(branches(1, 5, 3), { order: [2, 0, 1], role: "forward" })
+    assert.deepEqual(branches(-1, 1, 3), { order: [2, 1, 0], role: "backward" }) // drawn against the traffic
+    assert.deepEqual(branches(1, 3, 3), { order: [1, 2, 0], role: "" }) // out where it came in
+})
+
+test("a cut made finer keeps the pieces that need no more cuts", () => {
+    const cut = { piecesByWay: new Map([[20, new Map([[1, "20_1_2"], [2, "20_2_2"]])], [30, new Map([[1, "30_1_2"], [2, "30_2_2"]])]]), pieces: new Map([["20_1_2", { nodes: [1, 2, 3, 4] }], ["20_2_2", { nodes: [4, 5, 1] }], ["30_1_2", { nodes: [7, 8] }], ["30_2_2", { nodes: [8, 9] }]]) }
+    const { pieces, finer } = cutFurther(cut, new Map([[20, new Set([1, 3, 4])]]))
+    assert.deepEqual([...pieces.values()].map(({ id, nodes }) => [id, nodes]), [["20_1_3", [1, 2, 3]], ["20_2_3", [3, 4]], ["20_3_3", [4, 5, 1]], ["30_1_2", [7, 8]], ["30_2_2", [8, 9]]])
+    assert.deepEqual([...finer], [["20_1_2", ["20_1_3", "20_2_3"]], ["20_2_2", ["20_3_3"]], ["30_1_2", ["30_1_2"]], ["30_2_2", ["30_2_2"]]])
 })
 
 // ---------- through the engine, to the osmChange ----------
@@ -469,4 +526,119 @@ test("a selected piece the route does not drive is joined into the pieces like a
     const { change } = await changeOf(engine, route, query)
     assert.deepEqual(modifiedWays(change), [["20", [1, 2]]])
     assert.deepEqual(createdWays(change), [["-1", [2, 3, 4]]])
+})
+
+// Route 1 goes from the west arm (way 100, at node 1) round the south to the
+// east arm (way 101, at node 4), and cuts the roundabout (way 20) there.
+// The other route has the roundabout whole; `tags` and `members` are its own.
+const RIGHT_HAND = [1, 2, 3, 4, 5, 6, 1]
+const roundaboutWith = async (tags, members, { ring = { junction: "roundabout" }, nodes = RIGHT_HAND, unused = "20_2_2", relations = {} } = {}) => {
+    const { engine, query } = await load({
+        nodes: { 1: at(0), 2: at(0.2, -0.2), 3: at(0.4, -0.2), 4: at(0.6), 5: at(0.4, 0.2), 6: at(0.2, 0.2), 10: at(-1), 11: at(1.6), 12: at(0.4, 1), 13: at(0.4, -1), 101: at(-0.9, -0.05), 102: at(1.5, -0.05) },
+        nodeTags: { 101: PLATFORM("West"), 102: PLATFORM("East") },
+        ways: { 20: { nodes, tags: { ...ROAD, ...ring } }, 100: { nodes: [10, 1], tags: ROAD }, 101: { nodes: [4, 11], tags: ROAD }, 102: { nodes: [5, 12], tags: TRACK }, 103: { nodes: [3, 13], tags: TRACK } },
+        relations: {
+            1: { tags: ROUTE_TAGS, members: [["node", 101, "platform"], ["node", 102, "platform"], ["way", 100, ""], ["way", 20, ""], ["way", 101, ""]] },
+            2: { tags, members },
+            ...relations,
+        },
+    })
+    const route = await engine.call("calc_route", calcInput(1, query, { deselect: new Set([unused]) }))
+    const { warnings } = await engine.call("check_split_relations", { relationId: 1, route })
+    const { change } = await changeOf(engine, route, query)
+    const ways = Object.fromEntries([...modifiedWays(change), ...createdWays(change)])
+    return { warnings, ways, members: relationMembers(change, 2), own: relationMembers(change, 1).filter((m) => m.startsWith("way")), change }
+}
+// not a road the editor loads for buses: it does not cut the roundabout there
+const TRACK = { highway: "track" }
+const THROUGH = [["way", 100, ""], ["way", 20, ""], ["way", 101, ""]]
+
+test("another PTv2 route over a roundabout that is cut gets only the pieces it drives", async () => {
+    const { warnings, members } = await roundaboutWith(ROUTE_TAGS, THROUGH)
+    assert.deepEqual(members, ["way/100:", "way/20:", "way/101:"])
+    assert.deepEqual(warnings, [])
+})
+
+test("its stops, wherever they are listed, do not hide the ways around the roundabout", async () => {
+    const { warnings, members } = await roundaboutWith(ROUTE_TAGS, [["way", 100, ""], ["node", 101, "platform"], ["way", 20, ""], ["node", 102, "platform"], ["way", 101, ""]])
+    assert.deepEqual(members, ["way/100:", "node/101:platform", "way/20:", "node/102:platform", "way/101:"])
+    assert.deepEqual(warnings, [])
+})
+
+test("an older bus route keeps every piece of a roundabout that is cut, as two branches", async () => {
+    for (const tags of [{ type: "route", route: "bus" }, { type: "route", route: "trolleybus", "public_transport:version": "1" }]) {
+        const { warnings, members } = await roundaboutWith(tags, THROUGH)
+        assert.deepEqual(members, ["way/100:", "way/20:forward", "way/-1:forward", "way/101:"])
+        assert.deepEqual(warnings, [])
+    }
+})
+
+test("an older bus route's own role on a roundabout is kept", async () => {
+    const { members } = await roundaboutWith({ type: "route", route: "bus" }, [["way", 100, ""], ["way", 20, "route"], ["way", 101, ""]])
+    assert.deepEqual(members, ["way/100:", "way/20:route", "way/-1:route", "way/101:"])
+})
+
+test("on a roundabout drawn against the traffic, an older bus route gets the role backward", async () => {
+    const reversed = { ring: { junction: "roundabout", oneway: "-1" }, nodes: RIGHT_HAND.toReversed(), unused: "20_1_2" }
+    const { ways, members } = await roundaboutWith({ type: "route", route: "bus" }, THROUGH, reversed)
+    assert.deepEqual(ways, { 20: [1, 6, 5, 4], "-1": [4, 3, 2, 1] })
+    assert.deepEqual(members, ["way/100:", "way/-1:backward", "way/20:backward", "way/101:"])
+})
+
+test("where it is not clear how an older bus route crosses, and for a hiking route, the roles stay as they are", async () => {
+    const every = ["way/100:", "way/20:", "way/-1:", "way/101:"]
+    const twoWay = await roundaboutWith({ type: "route", route: "bus" }, THROUGH, { ring: {} })
+    assert.deepEqual([twoWay.members, twoWay.warnings], [every, []])
+    const hiking = await roundaboutWith({ type: "route", route: "hiking" }, THROUGH)
+    assert.deepEqual([hiking.members, hiking.warnings], [every, []])
+})
+
+test("a roundabout is cut where an older bus route leaves it", async () => {
+    const { ways, members, own } = await roundaboutWith({ type: "route", route: "bus" }, [["way", 100, ""], ["way", 20, ""], ["way", 103, ""]])
+    assert.deepEqual(ways, { 20: [1, 2, 3], "-1": [3, 4], "-2": [4, 5, 6, 1] })
+    assert.deepEqual(members, ["way/100:", "way/20:forward", "way/-2:forward", "way/-1:forward", "way/103:"])
+    assert.deepEqual(own, ["way/100:", "way/20:", "way/-1:", "way/101:"])
+})
+
+test("where it is not clear what another PTv2 route drives, it keeps every piece, with a low warning", async () => {
+    const { warnings, members } = await roundaboutWith(ROUTE_TAGS, THROUGH, { ring: {} }) // a two-way loop
+    assert.deepEqual(members, ["way/100:", "way/20:", "way/-1:", "way/101:"])
+    assert.deepEqual(
+        warnings.map(({ severity, code, extra }) => [severity, code, extra]),
+        [[0, "relation_check_roundabout", [2, 20]]],
+    )
+})
+
+test("a roundabout is cut where another PTv2 route leaves it, beyond the route's own part", async () => {
+    const { warnings, ways, members, own } = await roundaboutWith(ROUTE_TAGS, [["way", 100, ""], ["way", 20, ""], ["way", 102, ""]])
+    assert.deepEqual(ways, { 20: [1, 2, 3, 4], "-1": [4, 5], "-2": [5, 6, 1] })
+    assert.deepEqual(members, ["way/100:", "way/20:", "way/-1:", "way/102:"])
+    assert.deepEqual(own, ["way/100:", "way/20:", "way/101:"])
+    assert.deepEqual(warnings, [])
+})
+
+test("cut inside the route's own part, the route lists both pieces of it", async () => {
+    const { warnings, ways, members, own } = await roundaboutWith(ROUTE_TAGS, [["way", 100, ""], ["way", 20, ""], ["way", 103, ""]])
+    assert.deepEqual(ways, { 20: [1, 2, 3], "-1": [3, 4], "-2": [4, 5, 6, 1] })
+    assert.deepEqual(members, ["way/100:", "way/20:", "way/103:"])
+    assert.deepEqual(own, ["way/100:", "way/20:", "way/-1:", "way/101:"])
+    assert.deepEqual(warnings, [])
+})
+
+test("the same on a roundabout drawn against the traffic", async () => {
+    const reversed = { ring: { junction: "roundabout", oneway: "-1" }, nodes: RIGHT_HAND.toReversed(), unused: "20_1_2" }
+    const { ways, members, own } = await roundaboutWith(ROUTE_TAGS, [["way", 100, ""], ["way", 20, ""], ["way", 103, ""]], reversed)
+    const named = (list) => list.map((m) => m.match(/^way\/(-?\d+):$/)[1]).map((id) => ways[id] ?? Number(id))
+    assert.deepEqual(named(members), [100, [3, 2, 1], 103])
+    assert.deepEqual(named(own), [100, [3, 2, 1], [4, 3], 101])
+})
+
+test("with PTv2 and older routes on one roundabout, each gets what it needs", async () => {
+    const older = { type: "route", route: "bus", ref: "3" }
+    const { members, change, warnings } = await roundaboutWith(ROUTE_TAGS, [["way", 100, ""], ["way", 20, ""], ["way", 102, ""]], {
+        relations: { 3: { tags: older, members: [["way", 100, ""], ["way", 20, ""], ["way", 101, "forward"]] } },
+    })
+    assert.deepEqual(members, ["way/100:", "way/20:", "way/-1:", "way/102:"])
+    assert.deepEqual(relationMembers(change, 3), ["way/100:", "way/20:forward", "way/-2:forward", "way/-1:forward", "way/101:forward"]) // all of it, in two branches
+    assert.deepEqual(warnings, [])
 })

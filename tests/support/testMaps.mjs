@@ -8,7 +8,7 @@
 // is no such node (the roundabout map), running it deselects the pieces the
 // route does not use, which splits the ways it uses only part of.
 import { readFileSync } from "node:fs"
-import { WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../static/js/engine/codes.js"
+import { WARNING_RELATION_CHECK_ROUNDABOUT, WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED } from "../../static/js/engine/codes.js"
 import { createEngine } from "../../static/js/engine/engine.js"
 import { parseXml } from "../../static/js/engine/xml.js"
 import { calcInput } from "./calcInput.mjs"
@@ -84,7 +84,7 @@ export const runCase = async (map, testId, { change: buildChange = true } = {}) 
     calculated.warnings.push(...checked.warnings)
     const warnings = {}
     for (const warning of calculated.warnings) {
-        if (warning.code !== WARNING_RELATION_INVALID && warning.code !== WARNING_RELATION_NOT_UPDATED) continue
+        if (![WARNING_RELATION_CHECK_ROUNDABOUT, WARNING_RELATION_INVALID, WARNING_RELATION_NOT_UPDATED].includes(warning.code)) continue
         warnings[map.relations[warning.extra[0]].tags._test_label] = warning.code
     }
 

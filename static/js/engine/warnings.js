@@ -8,6 +8,7 @@ import {
     WARNING_END_NOT_REACHED,
     WARNING_MEMBERS_NOT_LOADED,
     WARNING_NOT_ROUNDTRIP,
+    WARNING_RELATION_CHECK_ROUNDABOUT,
     WARNING_RELATION_INVALID,
     WARNING_RELATION_NOT_UPDATED,
     WARNING_ROUNDTRIP_VALUE,
@@ -361,11 +362,12 @@ export const checkForIssues = (route, ways, endWayId, collections, relationMembe
     return warnings.sort((a, b) => b.severity - a.severity)
 }
 
-// Warnings about the other relations of split ways that would be left as they
-// are (see parentRelations.js): problems as relationBuilder.splitRelationProblems
-// gives them. High: the route cannot be uploaded with them.
-export const checkSplitRelations = (problems) =>
-    problems.map(({ relation, tags, problem, invalid }) => {
+// Warnings about the other relations of split ways (see parentRelations.js):
+// problems and unclear as relationBuilder.splitRelationProblems gives them.
+// High for those that would be left as they are: the route cannot be uploaded
+// with them. Low for routes to look at afterwards.
+export const checkSplitRelations = ({ problems, unclear }) => [
+    ...problems.map(({ relation, tags, problem, invalid }) => {
         const label = relationLabel(relation, tags)
         const id = relation["@id"]
         if (invalid)
@@ -382,4 +384,13 @@ export const checkSplitRelations = (problems) =>
             `The route splits a way of ${label}, which this editor cannot update: ${why}. Export the change and edit it in another editor, or keep the route from splitting the way.`,
             [id],
         )
-    })
+    }),
+    ...unclear.map(({ relation, tags, wayId }) =>
+        warning(
+            SEVERITY_LOW,
+            WARNING_RELATION_CHECK_ROUNDABOUT,
+            `The route splits way ${wayId}, a loop that ${relationLabel(relation, tags)} also uses. It is not clear which part of it that route drives, so it keeps all of it: check that route after uploading.`,
+            [relation["@id"], wayId],
+        ),
+    ),
+]
