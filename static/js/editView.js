@@ -326,11 +326,48 @@ const showRouteProgress = (pending) => {
 
 editRouteProgress.querySelector("button").onclick = () => routeQueue.cancel()
 
+// While a route, or the check of the ways it splits, is on its way, what is
+// shown stays as it was for this long, so that the warnings and the buttons do
+// not flash past on every change: the result is mostly there first.
+const HOLD_DELAY = 1000 // milliseconds
+
+let holdTimer = null
+
+// Keeps what is shown, and after HOLD_DELAY shows what there is instead. What
+// is kept is about the route before, so it cannot be clicked: it is inert,
+// which looks no different.
+const holdView = (show) => {
+    clearTimeout(holdTimer)
+    editWarnings.inert = editFinish.inert = true
+    holdTimer = setTimeout(() => {
+        releaseView()
+        show()
+    }, HOLD_DELAY)
+}
+
+const releaseView = () => {
+    clearTimeout(holdTimer)
+    holdTimer = null
+    editWarnings.inert = editFinish.inert = false
+}
+
+// There is no route for what is on the screen: nothing can be finished, and the
+// warnings shown are about the route that has gone.
+const showNoRoute = (reason) => {
+    setFinishButtons({ canFinish: false, canExport: false, reason })
+    for (const button of editWarnings.querySelectorAll("button")) button.disabled = true
+}
+
 // A route was calculated, or could not be, or the one there was has gone
 // because something changed. Only a route of what is on the screen can be
 // finished and uploaded.
 session.on("route", ({ route, error, pending }) => {
     showRouteProgress(pending)
+
+    // a route on its way keeps the summary open (see processRouteWarnings)
+    if (pending) return holdView(() => showNoRoute("Wait for the route to finish calculating."))
+    if (route?.relationCheck === "pending") return holdView(() => processRouteWarnings(route))
+    releaseView()
 
     if (error?.code === ERROR_ROUTE_CANCELLED) {
         processRouteWarnings({
@@ -350,14 +387,9 @@ session.on("route", ({ route, error, pending }) => {
         })
     } else if (route) processRouteWarnings(route)
     else {
-        // a route on its way keeps the summary open (see processRouteWarnings);
-        // without one coming, there is nothing to sum up
-        if (currentView() === "submit" && !pending) switchView("edit")
-        const reason = pending ? "Wait for the route to finish calculating." : "Calculate a route before finishing."
-        setFinishButtons({ canFinish: false, canExport: false, reason })
-
-        // the warnings shown are about the route that has gone
-        for (const button of editWarnings.querySelectorAll("button")) button.disabled = true
+        // without a route coming, there is nothing to sum up
+        if (currentView() === "submit") switchView("edit")
+        showNoRoute("Calculate a route before finishing.")
     }
 })
 
