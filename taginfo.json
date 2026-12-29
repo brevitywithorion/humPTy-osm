@@ -1,0 +1,432 @@
+{
+  "data_format": 1,
+  "data_url": "https://raw.githubusercontent.com/watmildon/humPTy-osm/main/taginfo.json",
+  "project": {
+    "name": "HumPTy-osm",
+    "description": "A browser-based editor for bus, trolleybus and tram routes",
+    "project_url": "https://watmildon.github.io/humPTy-osm/",
+    "doc_url": "https://github.com/watmildon/humPTy-osm",
+    "icon_url": "https://watmildon.github.io/humPTy-osm/static/img/favicon/icon.svg",
+    "contact_name": "watmildon",
+    "contact_email": "watmildon.projects@gmail.com"
+  },
+  "tags": [
+    {
+      "key": "public_transport:version",
+      "value": "2",
+      "object_types": ["relation"],
+      "description": "Only routes with this tag can be edited"
+    },
+    {
+      "key": "type",
+      "value": "route",
+      "object_types": ["relation"],
+      "description": "Route relations can be loaded and edited"
+    },
+    {
+      "key": "type",
+      "value": "disused:route",
+      "object_types": ["relation"],
+      "description": "These routes can be edited too"
+    },
+    {
+      "key": "type",
+      "value": "was:route",
+      "object_types": ["relation"],
+      "description": "These routes can be edited too"
+    },
+    {
+      "key": "route",
+      "value": "bus",
+      "object_types": ["relation"],
+      "description": "Routes of this kind can be edited"
+    },
+    {
+      "key": "route",
+      "value": "trolleybus",
+      "object_types": ["relation"],
+      "description": "Routes of this kind can be edited"
+    },
+    {
+      "key": "route",
+      "value": "tram",
+      "object_types": ["relation"],
+      "description": "Routes of this kind can be edited"
+    },
+    {
+      "key": "disused:route",
+      "object_types": ["relation"],
+      "description": "Bus, trolleybus and tram routes can be edited"
+    },
+    {
+      "key": "was:route",
+      "object_types": ["relation"],
+      "description": "Bus, trolleybus and tram routes can be edited"
+    },
+    {
+      "key": "type",
+      "value": "route_master",
+      "object_types": ["relation"],
+      "description": "Groups its routes in the list of routes found on the map"
+    },
+    {
+      "key": "roundtrip",
+      "value": "yes",
+      "object_types": ["relation"],
+      "description": "The first and last stops are not marked as entry only and exit only"
+    },
+    {
+      "key": "from",
+      "object_types": ["relation"],
+      "description": "Shown for a route, and can be edited"
+    },
+    {
+      "key": "to",
+      "object_types": ["relation"],
+      "description": "Shown for a route, and can be edited"
+    },
+    {
+      "key": "via",
+      "object_types": ["relation"],
+      "description": "Shown for a route, and can be edited"
+    },
+    {
+      "key": "network",
+      "object_types": ["relation"],
+      "description": "Shown for a route, and can be edited"
+    },
+    {
+      "key": "operator",
+      "object_types": ["relation"],
+      "description": "Shown for a route, and can be edited"
+    },
+    {
+      "key": "name",
+      "object_types": ["node", "way", "relation"],
+      "description": "Shown for routes and stops, and can be edited on routes"
+    },
+    {
+      "key": "ref",
+      "object_types": ["node", "way", "relation"],
+      "description": "Shown for routes and stops, and can be edited on routes"
+    },
+    {
+      "key": "public_transport",
+      "value": "platform",
+      "object_types": ["node", "way", "relation"],
+      "description": "Platforms that can be added to a route"
+    },
+    {
+      "key": "public_transport",
+      "value": "stop_position",
+      "object_types": ["node"],
+      "description": "Stop positions that can be added to a route"
+    },
+    {
+      "key": "public_transport",
+      "value": "stop_area",
+      "object_types": ["relation"],
+      "description": "Its name is used for stops and platforms that have none"
+    },
+    {
+      "key": "highway",
+      "value": "bus_stop",
+      "object_types": ["node"],
+      "description": "Counts as a platform when the route already lists it"
+    },
+    {
+      "key": "highway",
+      "value": "platform",
+      "object_types": ["node", "way", "relation"],
+      "description": "Counts as a platform when the route already lists it"
+    },
+    {
+      "key": "railway",
+      "value": "platform",
+      "object_types": ["node", "way", "relation"],
+      "description": "Platforms for tram routes"
+    },
+    {
+      "key": "railway",
+      "value": "tram_stop",
+      "object_types": ["node"],
+      "description": "Stops for tram routes"
+    },
+    {
+      "key": "local_ref",
+      "object_types": ["node", "way", "relation"],
+      "description": "Shown with a stop's name"
+    },
+    {
+      "key": "bus",
+      "object_types": ["node", "way", "relation"],
+      "description": "Whether buses can use a road, stop or platform"
+    },
+    {
+      "key": "trolleybus",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "The stop or platform can be used by bus and trolleybus routes"
+    },
+    {
+      "key": "tram",
+      "object_types": ["node", "way", "relation"],
+      "description": "Whether a stop or platform is for trams"
+    },
+    {
+      "key": "train",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "subway",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "light_rail",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "monorail",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "funicular",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "ferry",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "aerialway",
+      "value": "yes",
+      "object_types": ["node", "way", "relation"],
+      "description": "Leaves the stop out of bus routes, unless it is also for buses"
+    },
+    {
+      "key": "highway",
+      "value": "motorway",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "motorway_link",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "trunk",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "trunk_link",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "primary",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "primary_link",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "secondary",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "secondary_link",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "tertiary",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "tertiary_link",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "unclassified",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "residential",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "living_street",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "service",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "road",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "busway",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "bus_guideway",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these"
+    },
+    {
+      "key": "highway",
+      "value": "pedestrian",
+      "object_types": ["way"],
+      "description": "Bus and trolleybus routes can use these where buses are allowed"
+    },
+    {
+      "key": "highway",
+      "value": "turning_circle",
+      "object_types": ["node"],
+      "description": "Buses can turn around here"
+    },
+    {
+      "key": "railway",
+      "value": "tram",
+      "object_types": ["way"],
+      "description": "Tram routes can use this track"
+    },
+    {
+      "key": "railway",
+      "value": "light_rail",
+      "object_types": ["way"],
+      "description": "Tram routes can use this track"
+    },
+    {
+      "key": "bus:conditional",
+      "object_types": ["way"],
+      "description": "Buses are taken to be allowed"
+    },
+    {
+      "key": "psv",
+      "object_types": ["way"],
+      "description": "Whether buses can use a road, if bus is not tagged"
+    },
+    {
+      "key": "motor_vehicle",
+      "object_types": ["way"],
+      "description": "Whether buses can use a road, if there is no bus or psv tag"
+    },
+    {
+      "key": "access",
+      "object_types": ["way"],
+      "description": "Whether buses can use a road, if there is no more specific tag"
+    },
+    {
+      "key": "area",
+      "object_types": ["way"],
+      "description": "Roads mapped as areas are left out of routing for bus and trolleybus routes"
+    },
+    {
+      "key": "footway",
+      "object_types": ["way"],
+      "description": "Ways with this tag are left out of routing for bus and trolleybus routes"
+    },
+    {
+      "key": "oneway",
+      "object_types": ["way"],
+      "description": "Which way vehicles can go"
+    },
+    {
+      "key": "oneway:bus",
+      "object_types": ["way"],
+      "description": "Which way buses can go"
+    },
+    {
+      "key": "oneway:psv",
+      "object_types": ["way"],
+      "description": "Which way buses can go"
+    },
+    {
+      "key": "oneway:tram",
+      "object_types": ["way"],
+      "description": "Which way trams can go"
+    },
+    {
+      "key": "railway:preferred_direction",
+      "object_types": ["way"],
+      "description": "Which way trams go, if there is no oneway tag"
+    },
+    {
+      "key": "junction",
+      "value": "roundabout",
+      "object_types": ["way"],
+      "description": "One-way unless tagged otherwise"
+    },
+    {
+      "key": "type",
+      "value": "restriction",
+      "object_types": ["relation"],
+      "description": "Turn restrictions, used to warn when a bus route breaks one"
+    },
+    {
+      "key": "restriction",
+      "object_types": ["relation"],
+      "description": "Used to warn when a bus route breaks a turn restriction"
+    },
+    {
+      "key": "restriction:bus",
+      "object_types": ["relation"],
+      "description": "Used to warn when a bus route breaks a turn restriction"
+    },
+    {
+      "key": "restriction:psv",
+      "object_types": ["relation"],
+      "description": "Used to warn when a bus route breaks a turn restriction"
+    },
+    {
+      "key": "except",
+      "object_types": ["relation"],
+      "description": "Restrictions that except buses are ignored for bus routes"
+    }
+  ]
+}
