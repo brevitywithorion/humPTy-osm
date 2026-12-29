@@ -194,7 +194,7 @@ export const isRoutableMember = (tags, routeType) => {
 // with it rather than with oneway.
 // Of oneway values, yes is 1 and -1 is -1. no, alternating and reversible (the
 // direction changes during the day), and any other value, are both ways. A
-// roundabout is one-way unless tagged otherwise.
+// roundabout, and a motorway (highway=motorway), is one-way unless tagged otherwise.
 const ONEWAY_KEYS = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"] }
 const ONEWAY_VALUES = { yes: 1, "-1": -1 }
 const PREFERRED_DIRECTIONS = { forward: 1, backward: -1 }
@@ -203,7 +203,7 @@ export const onewayOf = (tags, routeType = "bus") => {
     if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
     for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]] ?? 0
     if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]] ?? 0
-    return tags.junction === "roundabout" ? 1 : 0
+    return tags.junction === "roundabout" || tags.highway === "motorway" ? 1 : 0
 }
 
 const isRoundabout = (tags) => tags.junction === "roundabout"

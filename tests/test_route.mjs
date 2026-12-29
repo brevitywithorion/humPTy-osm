@@ -372,6 +372,36 @@ test("which way a tram may go along its track", () => {
     assert.equal(onewayOf({ highway: "residential", "railway:preferred_direction": "forward" }), 0)
 })
 
+// https://github.com/watmildon/humPTy-osm/issues/88
+test("a motorway is one-way unless tagged otherwise", async () => {
+    const MOTORWAY = { highway: "motorway" }
+    const cases = [
+        [MOTORWAY, 1],
+        [{ ...MOTORWAY, oneway: "yes" }, 1],
+        [{ ...MOTORWAY, oneway: "no" }, 0],
+        [{ ...MOTORWAY, oneway: "-1" }, -1],
+        [{ ...MOTORWAY, oneway: "alternating" }, 0],
+        [{ ...MOTORWAY, "oneway:bus": "no" }, 0],
+        [{ ...MOTORWAY, "oneway:psv": "-1" }, -1],
+        [{ highway: "motorway_link" }, 0],
+        [{ highway: "trunk" }, 0],
+        [{ highway: null }, 0],
+    ]
+    for (const [tags, expected] of cases) assert.equal(onewayOf(tags), expected, JSON.stringify(tags))
+    assert.equal(onewayOf({ ...MOTORWAY, "oneway:tram": "no" }, "tram"), 0)
+    assert.equal(onewayOf({ ...MOTORWAY, "railway:preferred_direction": "backward" }, "tram"), -1)
+
+    for (const [nodes, expected] of [[[3, 4], ["10", "11", "12"]], [[4, 3], ["10"]]]) {
+        const definition = street()
+        definition.ways[11] = { nodes, tags: { ...ROAD, highway: "motorway" } }
+        const { engine, query } = await load(definition)
+        assert.equal(query.ways["11"].oneway, 1)
+        const route = await engine.call("calc_route", calcInput(1, query))
+        assert.deepEqual(wayIds(route), expected)
+        if (expected.length === 1) assert.ok(messages(route).includes("Some ways are not used"))
+    }
+})
+
 test("a oneway=-1 street drawn against the route is driven along it", async () => {
     const definition = street()
     definition.ways[11] = { nodes: [4, 3], tags: { ...ROAD, oneway: "-1" } }
