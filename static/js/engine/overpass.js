@@ -188,6 +188,9 @@ export const isRoutableMember = (tags, routeType) => {
 // Which way a route's vehicles may go along a way: 1 in the direction it is
 // drawn, -1 against it, 0 both ways (https://github.com/watmildon/humPTy-osm/issues/17).
 // Buses (and trolleybuses): oneway:bus, then oneway:psv, then oneway.
+// A contraflow bus lane (busway=opposite_lane or opposite_track) lets buses
+// and trolleybuses go both ways unless oneway:bus or oneway:psv says otherwise.
+// oneway:trolleybus=no lets trolleybus routes go both ways.
 // Trams: oneway:tram, then oneway, then railway:preferred_direction (forward,
 // backward or both). The wiki calls that a preferred direction, not a strict
 // one, but a tram in service keeps to it; and tram tracks are mostly tagged
@@ -198,9 +201,14 @@ export const isRoutableMember = (tags, routeType) => {
 const ONEWAY_KEYS = { bus: ["oneway:bus", "oneway:psv", "oneway"], tram: ["oneway:tram", "oneway"] }
 const ONEWAY_VALUES = { yes: 1, "-1": -1 }
 const PREFERRED_DIRECTIONS = { forward: 1, backward: -1 }
-export const onewayOf = (tags, routeType = "bus") => {
+export const onewayOf = (tags, routeType = "bus", trolleybus = false) => {
     const keys = ONEWAY_KEYS[routeType]
     if (!keys) throw new Error(`Unsupported route type '${routeType}'`)
+    if (routeType === "bus") {
+        if (trolleybus && tags["oneway:trolleybus"] === "no") return 0
+        const explicit = "oneway:bus" in tags || "oneway:psv" in tags
+        if (!explicit && (tags.busway === "opposite_lane" || tags.busway === "opposite_track")) return 0
+    }
     for (const key of keys) if (key in tags) return ONEWAY_VALUES[tags[key]] ?? 0
     if (routeType === "tram" && "railway:preferred_direction" in tags) return PREFERRED_DIRECTIONS[tags["railway:preferred_direction"]] ?? 0
     return tags.junction === "roundabout" ? 1 : 0
@@ -493,12 +501,12 @@ export class Overpass {
     // isRoutableMember; https://github.com/watmildon/humPTy-osm/issues/67).
     // -> { bounds, downloadHistory, downloadTriggers, ways (Map), idMap (Map), stopCollections, restrictions }
     // restrictions: the turn restrictions that hold for the route's vehicles (see turnRestrictions.js)
-    queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [], memberWays = new Set() } = {}) {
-        const key = JSON.stringify([relationId, version, downloadHistory, downloadTargets, routeType])
-        return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays))
+    queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version = null, memberStops = async () => [], memberWays = new Set(), trolleybus = false } = {}) {
+        const key = JSON.stringify(trolleybus ? [relationId, version, downloadHistory, downloadTargets, routeType, true] : [relationId, version, downloadHistory, downloadTargets, routeType])
+        return this.relationCache.get(key, () => this._queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays, trolleybus))
     }
 
-    async _queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays) {
+    async _queryRelation(relationId, downloadHistory, downloadTargets, routeType, memberStops, memberWays, trolleybus = false) {
         let relationWayMembers
         let cells
 
@@ -552,7 +560,7 @@ export class Overpass {
             ways.set(piece.id, {
                 id: piece.id,
                 member: relationWayMembers.has(Number(baseWayId(piece.id))),
-                oneway: onewayOf(piece.tags, routeType),
+                oneway: onewayOf(piece.tags, routeType, trolleybus),
                 roundabout: isRoundabout(piece.tags),
                 nodes: piece.nodes,
                 latLngs: latLngs,

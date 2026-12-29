@@ -269,7 +269,7 @@ export const createEngine = ({ transport = fetchTransport, log = () => {}, route
         // its route ways, loaded whatever their tags
         const memberWays = new Set((relation.members ?? []).filter((m) => m.type === "way" && !isStopRole(m.role ?? "")).map((m) => m.ref))
         const data = await timed("Querying relation data", () =>
-            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops, memberWays }),
+            source().queryRelation(relationId, downloadHistory, downloadTargets, routeType, { version: relation.version ?? null, memberStops, memberWays, ...(tags[tags.type] === "trolleybus" ? { trolleybus: true } : {}) }),
         )
 
         const [startWay, stopWay] = findStartStopWays(data.ways, data.idMap, relation)
